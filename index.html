@@ -1,16 +1,19 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>Simple Voting System</title>
-  <script type="module">
+<meta charset="UTF-8">
+<title>Cloud Voting System</title>
 
-  // 🔥 Firebase imports
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-  import { getFirestore, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+<!-- Google Font -->
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;600&display=swap" rel="stylesheet">
 
-  // 🔑 YOUR FIREBASE CONFIG
-  const firebaseConfig = {
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, collection, addDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+// 🔑 YOUR FIREBASE CONFIG
+const firebaseConfig = {
   apiKey: "AIzaSyB1GB9bP5UcavEvL2Z0PEEJsNe1MyKFn6A",
   authDomain: "ccmini2-56339.firebaseapp.com",
   projectId: "ccmini2-56339",
@@ -19,66 +22,153 @@
   appId: "1:1098877879729:web:840db15d90f96efd4da990"
 };
 
-  // 🚀 Init Firebase
-  const app = initializeApp(firebaseConfig);
-  const auth = getAuth(app);
-  const db = getFirestore(app);
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
 
-  // 🔐 Anonymous Login (no signup needed)
-  signInAnonymously(auth);
+// 🔐 Login properly
+let currentUser = null;
 
-  // 🗳️ Vote Function
-  window.vote = async (name) => {
+signInAnonymously(auth);
+
+onAuthStateChanged(auth, (user) => {
+  if (user) {
+    currentUser = user;
+    document.getElementById("status").innerText = "✅ Connected to Cloud";
+  }
+});
+
+// 🗳️ Vote (with one vote per user)
+window.vote = async (name) => {
+  if (!currentUser) {
+    alert("Connecting... try again");
+    return;
+  }
+
+  try {
+    // Check if user already voted
+    const q = query(collection(db, "votes"), where("user", "==", currentUser.uid));
+    const snapshot = await getDocs(q);
+
+    if (!snapshot.empty) {
+      alert("⚠️ You already voted!");
+      return;
+    }
+
     await addDoc(collection(db, "votes"), {
       candidate: name,
-      user: auth.currentUser.uid
-    });
-    alert("Vote submitted!");
-  };
-
-  // 📊 Show Results
-  window.showResults = async () => {
-    const snapshot = await getDocs(collection(db, "votes"));
-    let count = {};
-
-    snapshot.forEach(doc => {
-      const data = doc.data();
-      count[data.candidate] = (count[data.candidate] || 0) + 1;
+      user: currentUser.uid
     });
 
-    document.getElementById("result").innerText =
-      JSON.stringify(count, null, 2);
-  };
+    alert("✅ Vote recorded successfully!");
+  } catch (e) {
+    console.error(e);
+    alert("Error: " + e.message);
+  }
+};
 
-  </script>
+// 📊 Results
+window.showResults = async () => {
+  const snapshot = await getDocs(collection(db, "votes"));
+  let count = {};
 
-  <style>
-    body {
-      font-family: Arial;
-      text-align: center;
-      margin-top: 50px;
-    }
-    button {
-      padding: 10px;
-      margin: 5px;
-    }
-  </style>
+  snapshot.forEach(doc => {
+    const data = doc.data();
+    count[data.candidate] = (count[data.candidate] || 0) + 1;
+  });
+
+  let output = "";
+  for (let key in count) {
+    output += key + " : " + count[key] + " votes\n";
+  }
+
+  document.getElementById("result").innerText = output || "No votes yet";
+};
+</script>
+
+<style>
+body {
+  margin: 0;
+  font-family: 'Poppins', sans-serif;
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.container {
+  background: white;
+  padding: 30px;
+  border-radius: 15px;
+  width: 320px;
+  text-align: center;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+}
+
+h2 {
+  margin-bottom: 10px;
+}
+
+.status {
+  font-size: 12px;
+  color: green;
+  margin-bottom: 20px;
+}
+
+button {
+  width: 100%;
+  padding: 12px;
+  margin: 8px 0;
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.vote-btn {
+  background: #667eea;
+  color: white;
+}
+
+.vote-btn:hover {
+  background: #5a67d8;
+}
+
+.result-btn {
+  background: #48bb78;
+  color: white;
+}
+
+.result-btn:hover {
+  background: #38a169;
+}
+
+pre {
+  background: #f4f4f4;
+  padding: 10px;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 13px;
+}
+</style>
 </head>
 
 <body>
 
-<h2>Cloud Voting System</h2>
+<div class="container">
+  <h2>🗳️ Voting System</h2>
+  <div id="status" class="status">Connecting...</div>
 
-<h3>Vote:</h3>
-<button onclick="vote('A')">Candidate A</button>
-<button onclick="vote('B')">Candidate B</button>
-<button onclick="vote('C')">Candidate C</button>
+  <button class="vote-btn" onclick="vote('Candidate A')">Vote Candidate A</button>
+  <button class="vote-btn" onclick="vote('Candidate B')">Vote Candidate B</button>
+  <button class="vote-btn" onclick="vote('Candidate C')">Vote Candidate C</button>
 
-<br><br>
+  <button class="result-btn" onclick="showResults()">Show Results</button>
 
-<button onclick="showResults()">Show Results</button>
-
-<pre id="result"></pre>
+  <pre id="result"></pre>
+</div>
 
 </body>
 </html>
